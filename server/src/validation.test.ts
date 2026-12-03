@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { loginSchema, accountSchema, contactSchema } from './validation.ts';
+import { loginSchema, forgotPasswordSchema, accountSchema, contactSchema } from './validation.ts';
 
 describe('loginSchema', () => {
   it('accepts a valid email + password', () => {
@@ -13,6 +13,20 @@ describe('loginSchema', () => {
 
   it('rejects a password shorter than 8 characters', () => {
     expect(loginSchema.safeParse({ email: 'admin@atlas.dev', password: 'short' }).success).toBe(false);
+  });
+});
+
+describe('forgotPasswordSchema', () => {
+  it('accepts a valid email', () => {
+    expect(forgotPasswordSchema.safeParse({ email: 'laweehjallah@gmail.com' }).success).toBe(true);
+  });
+
+  it('rejects a malformed email', () => {
+    expect(forgotPasswordSchema.safeParse({ email: 'laweehjallah' }).success).toBe(false);
+  });
+
+  it('rejects a missing email', () => {
+    expect(forgotPasswordSchema.safeParse({}).success).toBe(false);
   });
 });
 

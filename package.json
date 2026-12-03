@@ -13,6 +13,7 @@
     "db:generate": "prisma generate --schema=./prisma/schema.prisma",
     "db:migrate": "prisma migrate deploy --schema=./prisma/schema.prisma",
     "db:seed": "tsx server/src/seed.ts",
+    "admin:reset": "tsx scripts/reset-admin.ts",
     "theme:apply": "tsx scripts/apply-theme.ts",
     "migrate:json": "tsx scripts/migrate-json.ts"
   },

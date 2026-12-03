@@ -149,6 +149,9 @@ Without Supabase keys the API runs in **local fallback mode**: login checks `ADM
 | `database: "unavailable"` in `/api/health` | Check `DATABASE_URL` (must be the **6543** transaction pooler URI with `?pgbouncer=true`). |
 | Prisma error about prepared statements | Ensure `?pgbouncer=true&connection_limit=1` is on `DATABASE_URL`. |
 | Login always fails | Confirm the user exists in Supabase → Authentication → Users (`npm run db:seed`), and the password is ≥ 8 chars. |
+| Forgot the admin password | Use **"Forgot your password?"** on `/login` (emails a Supabase reset link), or reset it directly: `ADMIN_EMAIL=you@example.com ADMIN_PASSWORD='NewPassword123!' npm run admin:reset`. Re-running `npm run db:seed` with a new `ADMIN_PASSWORD` also resets an existing user's password. |
+| Password reset email never arrives | Supabase's built-in mailer is rate-limited and often spam-filtered. Reset from the dashboard (Authentication → Users → ⋯ → Reset password) or with `npm run admin:reset`. |
+| Supabase advisor: *RLS Disabled in Public* on `_prisma_migrations` / `CmsDocument` | Run `npm run db:migrate` — migration `20260827120001_enable_rls` enables RLS on both tables. The app uses Prisma as the `postgres` role, which bypasses RLS, so nothing breaks; PostgREST roles are denied by default (no policies). |
 | Upload returns `File storage is unavailable` | Check `SUPABASE_URL`/`SUPABASE_SERVICE_ROLE_KEY` and that the `media` bucket exists and is public. |
 | Uploads > 4.5 MB rejected | Vercel caps request bodies at 4.5 MB — resize or lower the limit. |
 | Admin works on `*.vercel.app` but not your domain | Add the domain to `CLIENT_URL` (comma-separated list). |

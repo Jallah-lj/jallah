@@ -23,7 +23,7 @@ import fs from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { db, resources, type Resource } from './store.ts';
-import { loginSchema, accountSchema, contactSchema } from './validation.ts';
+import { loginSchema, forgotPasswordSchema, accountSchema, contactSchema } from './validation.ts';
 
 export const app = express();
 const SECRET = process.env.JWT_SECRET || 'local-development-secret-change-me';
@@ -102,6 +102,22 @@ app.post('/api/auth/login', loginLimit, wrap(async (req, res) => {
   }
   const token = jwt.sign({ sub, email, role }, SECRET, { expiresIn: '7d' });
   res.cookie('session', token, cookieOptions).json({ ok: true, data: { name, email } });
+}));
+
+// Password recovery: emails a reset link via Supabase Auth. Always returns
+// the same generic success message so the endpoint cannot be used to probe
+// which emails are registered. In local dev mode (no Supabase keys) there is
+// no mailer — the admin resets via ADMIN_PASSWORD + `npm run db:seed`.
+const forgotLimit = rateLimit({ windowMs: 60 * 60_000, limit: 5, standardHeaders: true, legacyHeaders: false });
+app.post('/api/auth/forgot-password', forgotLimit, wrap(async (req, res) => {
+  const parsed = forgotPasswordSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ ok: false, error: 'Enter a valid email address' });
+  const { email } = parsed.data;
+  if (authMode === 'supabase') {
+    const redirectTo = process.env.CLIENT_URL?.split(',')[0]?.trim().replace(/\/$/, '') || undefined;
+    await supabaseAnon!.auth.resetPasswordForEmail(email, redirectTo ? { redirectTo } : undefined).catch(() => {});
+  }
+  res.json({ ok: true, message: 'If an account exists for that email, a password reset link has been sent.' });
 }));
 
 app.post('/api/auth/logout', wrap(async (req, res) => {
