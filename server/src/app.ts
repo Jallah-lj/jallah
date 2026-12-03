@@ -104,10 +104,14 @@ app.post('/api/auth/login', loginLimit, wrap(async (req, res) => {
   res.cookie('session', token, cookieOptions).json({ ok: true, data: { name, email } });
 }));
 
-// Password recovery: emails a reset link via Supabase Auth. Always returns
-// the same generic success message so the endpoint cannot be used to probe
-// which emails are registered. In local dev mode (no Supabase keys) there is
-// no mailer — the admin resets via ADMIN_PASSWORD + `npm run db:seed`.
+// Password recovery: emails a reset link via Supabase Auth.
+//
+// Deliberately NOT generic about delivery: Supabase's built-in SMTP is limited
+// to a couple of messages per hour, and a silent "check your email" that never
+// arrives is worse than an honest error. The message still never reveals
+// whether the address is registered (Supabase returns success either way).
+// In local dev mode (no Supabase keys) there is no mailer — reset via
+// ADMIN_PASSWORD + `npm run db:seed`, or `npm run admin:reset:db`.
 const forgotLimit = rateLimit({ windowMs: 60 * 60_000, limit: 5, standardHeaders: true, legacyHeaders: false });
 app.post('/api/auth/forgot-password', forgotLimit, wrap(async (req, res) => {
   const parsed = forgotPasswordSchema.safeParse(req.body);
@@ -115,9 +119,16 @@ app.post('/api/auth/forgot-password', forgotLimit, wrap(async (req, res) => {
   const { email } = parsed.data;
   if (authMode === 'supabase') {
     const redirectTo = process.env.CLIENT_URL?.split(',')[0]?.trim().replace(/\/$/, '') || undefined;
-    await supabaseAnon!.auth.resetPasswordForEmail(email, redirectTo ? { redirectTo } : undefined).catch(() => {});
+    const { error } = await supabaseAnon!.auth.resetPasswordForEmail(email, redirectTo ? { redirectTo } : undefined);
+    if (error) {
+      const msg = `${error.message} ${(error as any).code || ''}`.toLowerCase();
+      if (msg.includes('rate limit') || msg.includes('rate_limit') || msg.includes('over_email_send_rate_limit')) {
+        return res.status(429).json({ ok: false, error: 'The email service is rate-limited (Supabase allows only a few auth emails per hour on the built-in mailer). Wait an hour, or reset the password from Supabase → Authentication → Users, or run `npm run admin:reset:db` with your DATABASE_URL.' });
+      }
+      return res.status(502).json({ ok: false, error: 'Could not send the reset email. Reset from Supabase → Authentication → Users, or run `npm run admin:reset:db` with DATABASE_URL.' });
+    }
   }
-  res.json({ ok: true, message: 'If an account exists for that email, a password reset link has been sent.' });
+  res.json({ ok: true, message: 'If an account exists for that email, a password reset link has been sent. Check spam too — the built-in mailer is often filtered.' });
 }));
 
 app.post('/api/auth/logout', wrap(async (req, res) => {

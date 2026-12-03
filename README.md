@@ -47,7 +47,8 @@ npm run test         # Vitest
 npm run db:generate  # generate Prisma Client from the explicit schema path
 npm run db:migrate   # deploy Prisma migrations from the explicit schema path
 npm run db:seed      # seed content, storage bucket, and Supabase Auth admin
-npm run admin:reset  # set a new password for the admin (or create it if missing)
+npm run admin:reset     # reset the admin password via the Supabase Auth API
+npm run admin:reset:db  # reset it straight in Postgres (no email, no service key)
 npm run theme:apply  # one-off: push the default palette to an existing database
 npm run migrate:json # one-time import of legacy data/database.json + uploads/
 ```
@@ -80,8 +81,9 @@ Credentials are verified by Supabase Auth (bcrypt-hashed there); the API then is
 Passwords are managed by Supabase Auth and can never be read back from the app or the repository. If you forget the admin login:
 
 1. **In the UI** — click *Forgot your password?* on `/login`. The API (`POST /api/auth/forgot-password`, rate-limited to 5/hour) asks Supabase Auth to email a reset link to `CLIENT_URL`. The response is always generic so it cannot be used to enumerate accounts. Add your deployed origin to Supabase → Authentication → URL Configuration → *Redirect URLs*, otherwise the link will not return to the app.
-2. **From the terminal** — `ADMIN_EMAIL=you@example.com ADMIN_PASSWORD='NewPassword123!' npm run admin:reset` with `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` set. This resets an existing user or creates the admin if it is missing.
-3. **In the Supabase dashboard** — Authentication → Users → ⋯ → *Reset password* / *Send magic link*.
+2. **From the terminal (no email needed)** — `ADMIN_EMAIL=you@example.com ADMIN_PASSWORD='NewPassword123!' DIRECT_URL='postgresql://…:5432/postgres' npm run admin:reset:db`. This writes a GoTrue-compatible bcrypt hash straight into `auth.users` (confirming the address and clearing any ban), creating the user and its identity row if it does not exist. Only the database connection string is required — no service-role key, no SMTP.
+3. **Via the Auth admin API** — `ADMIN_EMAIL=you@example.com ADMIN_PASSWORD='NewPassword123!' npm run admin:reset` with `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` set. Resets an existing user or creates the admin if missing.
+4. **In the Supabase dashboard** — Authentication → Users → ⋯ → *Reset password* / *Send magic link*.
 
 Re-running `npm run db:seed` with a new `ADMIN_PASSWORD` also resets an existing admin's password. In local fallback mode (no Supabase keys) login compares against `ADMIN_PASSWORD` in `.env`, so edit that value instead.
 
