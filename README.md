@@ -47,6 +47,7 @@ npm run test         # Vitest
 npm run db:generate  # generate Prisma Client from the explicit schema path
 npm run db:migrate   # deploy Prisma migrations from the explicit schema path
 npm run db:seed      # seed content, storage bucket, and Supabase Auth admin
+npm run admin:reset  # set a new password for the admin (or create it if missing)
 npm run theme:apply  # one-off: push the default palette to an existing database
 npm run migrate:json # one-time import of legacy data/database.json + uploads/
 ```
@@ -72,7 +73,21 @@ Local development can point `DATABASE_URL`/`DIRECT_URL` at any PostgreSQL 15+ in
 
 ## Authentication and security
 
-Credentials are verified by Supabase Auth (bcrypt-hashed there); the API then issues seven-day signed JWTs in HttpOnly cookies. Admin routes enforce authorization middleware. Helmet, CORS allowlisting, request-size limits, rate limits, MIME validation, randomized upload names, generic errors, and honeypot spam defense are included. For multi-admin/high-risk deployments, add server-side session revocation, CSRF tokens, MFA, password reset, account lockout, and an audit sink.
+Credentials are verified by Supabase Auth (bcrypt-hashed there); the API then issues seven-day signed JWTs in HttpOnly cookies. Admin routes enforce authorization middleware. Helmet, CORS allowlisting, request-size limits, rate limits, MIME validation, randomized upload names, generic errors, and honeypot spam defense are included. For multi-admin/high-risk deployments, add server-side session revocation, CSRF tokens, MFA, account lockout, and an audit sink.
+
+### Password recovery
+
+Passwords are managed by Supabase Auth and can never be read back from the app or the repository. If you forget the admin login:
+
+1. **In the UI** — click *Forgot your password?* on `/login`. The API (`POST /api/auth/forgot-password`, rate-limited to 5/hour) asks Supabase Auth to email a reset link to `CLIENT_URL`. The response is always generic so it cannot be used to enumerate accounts. Add your deployed origin to Supabase → Authentication → URL Configuration → *Redirect URLs*, otherwise the link will not return to the app.
+2. **From the terminal** — `ADMIN_EMAIL=you@example.com ADMIN_PASSWORD='NewPassword123!' npm run admin:reset` with `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` set. This resets an existing user or creates the admin if it is missing.
+3. **In the Supabase dashboard** — Authentication → Users → ⋯ → *Reset password* / *Send magic link*.
+
+Re-running `npm run db:seed` with a new `ADMIN_PASSWORD` also resets an existing admin's password. In local fallback mode (no Supabase keys) login compares against `ADMIN_PASSWORD` in `.env`, so edit that value instead.
+
+### Row Level Security
+
+Migration `20260827120001_enable_rls` enables RLS on `CmsDocument` and `_prisma_migrations` (no policies), which clears Supabase's *RLS Disabled in Public* advisor warning. Prisma connects as the `postgres` role and bypasses RLS, so the API is unaffected; Supabase's PostgREST roles (`anon`, `authenticated`) are denied by default. Run `npm run db:migrate` to apply it.
 
 ## Media storage
 

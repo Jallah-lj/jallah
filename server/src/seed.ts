@@ -40,9 +40,12 @@ async function main() {
       console.log('! Set ADMIN_EMAIL / ADMIN_PASSWORD (min 8 chars) to create the Supabase Auth administrator');
     } else {
       const { data } = await admin.auth.admin.listUsers();
-      const exists = (data?.users || []).some(u => u.email?.toLowerCase() === email.toLowerCase());
-      if (exists) {
-        console.log(`✓ Supabase Auth user ${email} already exists`);
+      const existing = (data?.users || []).find(u => u.email?.toLowerCase() === email.toLowerCase());
+      if (existing) {
+        // Re-running the seed with a new ADMIN_PASSWORD resets the password —
+        // this is the supported way to recover a forgotten admin login.
+        const { error } = await admin.auth.admin.updateUserById(existing.id, { password });
+        console.log(error ? `! Could not update auth user password: ${error.message}` : `✓ Supabase Auth user ${email} already exists — password updated from ADMIN_PASSWORD`);
       } else {
         const { error } = await admin.auth.admin.createUser({
           email,

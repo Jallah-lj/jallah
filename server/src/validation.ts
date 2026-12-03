@@ -12,6 +12,11 @@ export const loginSchema = z.object({
   password: z.string().min(8),
 });
 
+/** `POST /api/auth/forgot-password` */
+export const forgotPasswordSchema = z.object({
+  email: z.string().email(),
+});
+
 /** `PUT /api/account` */
 export const accountSchema = z.object({
   name: z.string().min(2).max(80),
