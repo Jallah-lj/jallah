@@ -29,8 +29,9 @@ function activeLink(links:Any[]){
   const atBottom=innerHeight+scrollY>=document.documentElement.scrollHeight-4;
   let cur=atBottom?stops[stops.length-1].id:'';
   if(!atBottom)for(const s of stops)if(s.top<=scrollY+30)cur=s.id;
-  const target=cur?'#'+(NAV_GROUP[cur]||cur):'';
-  return links.find((x:Any)=>x.url===target)?.url||'';
+  if(!cur)return'';
+  // A section's own link wins; otherwise light up the link it belongs under.
+  return links.find((x:Any)=>x.url==='#'+cur)?.url||links.find((x:Any)=>x.url==='#'+NAV_GROUP[cur])?.url||'';
 }
 function ScrollControls(){
   const[st,setSt]=useState({up:false,down:true,p:0});
