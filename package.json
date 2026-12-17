@@ -37,6 +37,7 @@
     "react": "latest",
     "react-dom": "latest",
     "react-router-dom": "latest",
+    "simple-icons": "^16.41.0",
     "zod": "latest"
   },
   "devDependencies": {
