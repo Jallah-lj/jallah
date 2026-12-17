@@ -350,3 +350,21 @@ main:focus{outline:none}
 @media(prefers-reduced-motion:reduce){.skill-rider,.cert-row,.cert-go svg{transition:none!important}}
 .service-grid small svg{display:none}
 .service-grid small::before{content:'—';margin-right:10px;color:var(--muted)}
+
+/* Nav fixes: visible active underline, mobile menu backdrop covers the page, readable drawer CTA */
+.nav-links a.active:after{background:var(--accent)}
+.nav.open{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--background)}
+.nav-drawer .nav-cta,.nav-drawer .nav-cta:hover{color:#fff}
+/* Floating section scroller */
+.scroll-ctl{position:fixed;right:22px;bottom:22px;z-index:30;display:flex;flex-direction:column;align-items:center;padding:5px;border-radius:999px;background:color-mix(in srgb,var(--surface) 84%,transparent);border:1px solid var(--border);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 14px 34px #0007;animation:sc-in .45s ease .3s both}
+.scroll-ctl button{width:38px;height:38px;display:grid;place-items:center;border:0;padding:0;border-radius:999px;background:transparent;color:var(--text);cursor:pointer;transition:background .2s,color .2s,transform .15s,opacity .25s,height .3s}
+.scroll-ctl button:hover:not(:disabled){background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}
+.scroll-ctl button:active:not(:disabled){transform:scale(.9)}
+.scroll-ctl button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.scroll-ctl button:disabled{opacity:.28;cursor:default}
+.sc-track{width:2px;height:24px;margin:3px 0;border-radius:2px;background:var(--border);overflow:hidden;position:relative;transition:height .3s,margin .3s,opacity .25s}
+.sc-track i{position:absolute;inset:0;background:var(--accent);transform-origin:top;transform:scaleY(var(--p,0))}
+.scroll-ctl:not(.show-up) .sc-up,.scroll-ctl:not(.show-up) .sc-track{height:0;margin:0;opacity:0;pointer-events:none}
+.scroll-ctl:not(.show-up) .sc-up svg{display:none}
+@keyframes sc-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@media(max-width:640px){.scroll-ctl{right:14px;bottom:max(14px,env(safe-area-inset-bottom))}.scroll-ctl button{width:36px;height:36px}}

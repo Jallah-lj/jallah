@@ -17,6 +17,35 @@ const blank:Any={projects:{name:'',slug:'',shortDescription:'',fullDescription:'
 const labels:Any={projects:'Projects',skills:'Skills',experience:'Experience',education:'Education',certifications:'Certifications',services:'Services',testimonials:'Testimonials',posts:'Blog',media:'Media library',resumes:'Resume',messages:'Messages'};
 const darkDefaults={primary:'#3a6bb0',secondary:'#3e8c77',accent:'#c08a45',background:'#0f1114',surface:'#171a1f',text:'#ece8e1',muted:'#9b978f',border:'#272b32'};const lightDefaults={primary:'#1b3d6f',secondary:'#2f5d50',accent:'#8a5a2b',background:'#faf8f4',surface:'#ffffff',text:'#14161a',muted:'#5e5a52',border:'#e4ded3'};const initials=(name:string)=>(name||'Portfolio').trim().split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase();
 function Theme({settings}:{settings:Any}){useEffect(()=>{const t=settings?.theme||{};const media=matchMedia('(prefers-color-scheme: dark)');const apply=()=>{const effective=t.mode==='system'?(media.matches?'dark':'light'):(t.mode||'dark');const palette=effective==='light'?{...lightDefaults,...t.light}:{...darkDefaults,...t.dark};for(const [k,v] of Object.entries({...t,...palette}))if(typeof v!=='object')document.documentElement.style.setProperty('--'+k,String(v));document.documentElement.dataset.theme=effective;document.documentElement.style.colorScheme=effective};apply();media.addEventListener('change',apply);return()=>media.removeEventListener('change',apply)},[settings]);return null}
+// Section positions from layout (offsetTop), not getBoundingClientRect: the reveal
+// animations translate sections, which made the active link lag one section behind.
+const smoothScroll=():ScrollBehavior=>matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth';
+const pageTop=(el:HTMLElement)=>{let y=0,n:HTMLElement|null=el;while(n){y+=n.offsetTop;n=n.offsetParent as HTMLElement|null}return y};
+const sectionStops=()=>[...document.querySelectorAll<HTMLElement>('main section[id]')].map(el=>({id:el.id,top:Math.max(0,pageTop(el)-92)}));
+// Sections without their own nav link light up the link they belong under.
+const NAV_GROUP:Record<string,string>={education:'experience',certifications:'experience'};
+function activeLink(links:Any[]){
+  const stops=sectionStops();if(!stops.length)return'';
+  const atBottom=innerHeight+scrollY>=document.documentElement.scrollHeight-4;
+  let cur=atBottom?stops[stops.length-1].id:'';
+  if(!atBottom)for(const s of stops)if(s.top<=scrollY+30)cur=s.id;
+  const target=cur?'#'+(NAV_GROUP[cur]||cur):'';
+  return links.find((x:Any)=>x.url===target)?.url||'';
+}
+function ScrollControls(){
+  const[st,setSt]=useState({up:false,down:true,p:0});
+  useEffect(()=>{
+    const on=()=>{const max=document.documentElement.scrollHeight-innerHeight;setSt({up:scrollY>240,down:scrollY<max-8,p:max>0?Math.min(1,Math.max(0,scrollY/max)):0})};
+    on();addEventListener('scroll',on,{passive:true});addEventListener('resize',on);
+    return()=>{removeEventListener('scroll',on);removeEventListener('resize',on)};
+  },[]);
+  const next=()=>{const t=sectionStops().map(s=>s.top).sort((a,b)=>a-b).find(t=>t>scrollY+8);scrollTo({top:t??document.documentElement.scrollHeight,behavior:smoothScroll()})};
+  return <div className={'scroll-ctl'+(st.up?' show-up':'')} style={{'--p':st.p} as React.CSSProperties}>
+    <button type="button" className="sc-up" aria-label="Back to top" title="Back to top" tabIndex={st.up?0:-1} aria-hidden={!st.up} onClick={()=>scrollTo({top:0,behavior:smoothScroll()})}><I.ArrowUp size={17}/></button>
+    <span className="sc-track" aria-hidden="true"><i/></span>
+    <button type="button" className="sc-down" aria-label="Next section" title="Next section" disabled={!st.down} onClick={next}><I.ArrowDown size={17}/></button>
+  </div>
+}
 function Navbar({profile,items}:{profile:Any,items:Any[]}){
   const[open,setOpen]=useState(false),[scrolled,setScrolled]=useState(false),[active,setActive]=useState('');
   const links=(items||[]).filter((x:Any)=>x.enabled).sort((a:Any,b:Any)=>(a.order||0)-(b.order||0));
@@ -24,13 +53,7 @@ function Navbar({profile,items}:{profile:Any,items:Any[]}){
   useEffect(()=>{
     const onScroll=()=>{
       setScrolled(window.scrollY>10);
-      let current='';
-      for(const x of links){
-        const id=String(x.url||'').replace(/^#/,'');
-        const el=id?document.getElementById(id):null;
-        if(el&&el.getBoundingClientRect().top<=120) current=x.url;
-      }
-      setActive(current);
+      setActive(activeLink(links));
     };
     const onResize=()=>{if(window.innerWidth>850)setOpen(false)};
     onScroll();
@@ -51,11 +74,11 @@ function Navbar({profile,items}:{profile:Any,items:Any[]}){
     setOpen(false);
     const id=url.startsWith('#')?url:'#'+url;
     const el=document.querySelector(id);
-    if(el){el.scrollIntoView({behavior:'smooth',block:'start'});history.replaceState(null,'',id)}
+    if(el){scrollTo({top:Math.max(0,pageTop(el as HTMLElement)-92),behavior:smoothScroll()});history.replaceState(null,'',id)}
     else location.hash=id;
   };
   return <header className={'nav'+(scrolled?' scrolled':'')+(open?' open':'')}>
-    <Link to="/" className="brand" onClick={()=>setOpen(false)}><span>{initials(profile.name)}</span> {profile.name}</Link>
+    <Link to="/" className="brand" onClick={e=>{setOpen(false);if(location.pathname==='/'){e.preventDefault();scrollTo({top:0,behavior:smoothScroll()});history.replaceState(null,'','/')}}}><span>{initials(profile.name)}</span> {profile.name}</Link>
     <nav className="nav-links" aria-label="Primary">{links.map((x:Any)=><a key={x.id} href={x.url} className={active===x.url?'active':''} onClick={e=>go(e,x.url)}>{x.label}</a>)}</nav>
     <div className="nav-actions">
       <a className="nav-cta" href={cta.url} onClick={e=>go(e,cta.url)}>{cta.label}<I.ArrowUpRight size={14}/></a>
@@ -79,7 +102,7 @@ function ProfileVisual({profile}:{profile:Any}){const[imageFailed,setImageFailed
 // then skill categories). The hidden sizer keeps the headline width stable
 // while the visible word swaps with a blur/slide motion.
 function RotatingWords({words}:{words:string[]}){const list=words.length?words:['Product engineering','Security engineering','Technical advisory'];const[i,setI]=useState(0);useEffect(()=>{if(list.length<2)return;const t=setInterval(()=>setI(x=>(x+1)%list.length),2800);return()=>clearInterval(t)},[list.length]);const longest=[...list].sort((a,b)=>b.length-a.length)[0]||list[0];return <span className="rotating"><span className="rotating-sizer" aria-hidden="true">{longest}</span><AnimatePresence mode="wait"><motion.em key={list[i]} initial={{opacity:0,y:'0.35em',filter:'blur(8px)'}} animate={{opacity:1,y:0,filter:'blur(0px)'}} exit={{opacity:0,y:'-0.35em',filter:'blur(8px)'}} transition={{duration:.5,ease:[.22,1,.36,1]}}>{list[i]}</motion.em></AnimatePresence></span>}
-function Public(){const[d,setD]=useState<Any>();const[form,setForm]=useState({name:'',email:'',subject:'',message:'',website:''});const[msg,setMsg]=useState('');const[error,setError]=useState('');const load=()=>{setD(undefined);setError('');loadPublicPortfolio().then(setD).catch((e:any)=>setError(e.message||'Unable to load your portfolio'))};useEffect(load,[]);useEffect(()=>{if(!d)return;const pr=d.profile||{},st=d.settings||{};document.title=[pr.name,pr.title].filter(Boolean).join(' — ')||'Portfolio';const meta=document.querySelector('meta[name="description"]');if(meta&&st.metaDescription)meta.setAttribute('content',st.metaDescription)},[d]);if(error)return <ErrorState message={error} onRetry={load}/>;if(!d)return <Loading/>;const p=d.profile,s=d.settings;const heroWords=Array.from(new Set([...(d.services||[]).filter((x:Any)=>x.visible).map((x:Any)=>x.title),...(d.skills||[]).filter((x:Any)=>x.visible).map((x:Any)=>x.category)].filter(Boolean)));const hasPosts=d.posts.some((x:Any)=>x.published||x.status==='published');const hasResume=Boolean(d.resumes?.some((x:Any)=>x.active));const testimonial=(d.testimonials||[]).find((x:Any)=>x.visible!==false&&String(x.testimonial||'').trim());const hasEducation=d.education.some((x:Any)=>x.visible!==false);const hasCerts=d.certifications.some((x:Any)=>x.visible!==false);const order=['about','projects','skills','experience',...(hasEducation?['education']:[]),...(hasCerts?['certifications']:[]),...(hasPosts?['blog']:[]),...(hasResume?['resume']:[]),'services','contact'];const num=(id:string)=>String(order.indexOf(id)+1).padStart(2,'0');const socials=Object.entries(p.socials||{}).filter(([,v]:any)=>/^https?:\/\/\S+/i.test(String(v||'').trim()));const socialLabel=(k:string)=>({github:'GitHub',linkedin:'LinkedIn',twitter:'X (Twitter)',x:'X',youtube:'YouTube',instagram:'Instagram',facebook:'Facebook'} as Any)[k.toLowerCase()]||pretty(k);return <><Theme settings={s}/><a className="skip-link" href="#main">Skip to content</a><Navbar profile={p} items={d.navigation}/><main id="main" tabIndex={-1}>
+function Public(){const[d,setD]=useState<Any>();const[form,setForm]=useState({name:'',email:'',subject:'',message:'',website:''});const[msg,setMsg]=useState('');const[error,setError]=useState('');const load=()=>{setD(undefined);setError('');loadPublicPortfolio().then(setD).catch((e:any)=>setError(e.message||'Unable to load your portfolio'))};useEffect(load,[]);useEffect(()=>{if(!d)return;const pr=d.profile||{},st=d.settings||{};document.title=[pr.name,pr.title].filter(Boolean).join(' — ')||'Portfolio';const meta=document.querySelector('meta[name="description"]');if(meta&&st.metaDescription)meta.setAttribute('content',st.metaDescription)},[d]);if(error)return <ErrorState message={error} onRetry={load}/>;if(!d)return <Loading/>;const p=d.profile,s=d.settings;const heroWords=Array.from(new Set([...(d.services||[]).filter((x:Any)=>x.visible).map((x:Any)=>x.title),...(d.skills||[]).filter((x:Any)=>x.visible).map((x:Any)=>x.category)].filter(Boolean)));const hasPosts=d.posts.some((x:Any)=>x.published||x.status==='published');const hasResume=Boolean(d.resumes?.some((x:Any)=>x.active));const testimonial=(d.testimonials||[]).find((x:Any)=>x.visible!==false&&String(x.testimonial||'').trim());const hasEducation=d.education.some((x:Any)=>x.visible!==false);const hasCerts=d.certifications.some((x:Any)=>x.visible!==false);const order=['about','projects','skills','experience',...(hasEducation?['education']:[]),...(hasCerts?['certifications']:[]),...(hasPosts?['blog']:[]),...(hasResume?['resume']:[]),'services','contact'];const num=(id:string)=>String(order.indexOf(id)+1).padStart(2,'0');const socials=Object.entries(p.socials||{}).filter(([,v]:any)=>/^https?:\/\/\S+/i.test(String(v||'').trim()));const socialLabel=(k:string)=>({github:'GitHub',linkedin:'LinkedIn',twitter:'X (Twitter)',x:'X',youtube:'YouTube',instagram:'Instagram',facebook:'Facebook'} as Any)[k.toLowerCase()]||pretty(k);return <><Theme settings={s}/><a className="skip-link" href="#main">Skip to content</a><Navbar profile={p} items={d.navigation}/><ScrollControls/><main id="main" tabIndex={-1}>
 <section className="hero has-profile"><motion.div initial={{opacity:0,y:20}} animate={{opacity:1,y:0}} className="hero-copy"><h1>I do <RotatingWords words={heroWords}/><span className="caret" aria-hidden="true"/></h1><p>{p.intro}</p><div className="actions"><a className="pill" href="#projects">{p.primaryCta}<I.ArrowDown size={16}/></a><a className="text-btn" href="#contact">{p.secondaryCta}<I.ArrowUpRight size={16}/></a>{d.resumes?.find((r:Any)=>r.active)&&<a className="text-btn resume-hero" href={asset(d.resumes.find((r:Any)=>r.active).url)} target="_blank" rel="noreferrer"><I.FileDown size={16}/>Resume</a>}</div></motion.div><ProfileVisual profile={p}/></section>
 <section id="about" className="about"><div><span className="kicker"><b>{num('about')}</b>About</span><h2>Software, networks and security, built by one engineer who cares how it all fits together.</h2></div><div><p>{p.bio}</p><div className="availability"><b>{p.availability}</b><small>{p.location}</small></div></div></section>
 <Section id="projects" num={num('projects')} title={s.sectionTitles.projects} sub="Products and security tools I've designed, built and shipped. Open one for the full write-up."><ProjectShowcase projects={d.projects.filter((x:Any)=>x.published)}/></Section>
